@@ -9,15 +9,22 @@
 - [ ] Resize window — terminals refit, no scrollbar jitter
 
 ## Pane lifecycle
-- [ ] App boots with one default shell pane in $HOME
+- [ ] Open a fresh workspace and start each terminal type from the welcome screen
 - [ ] Click "+" — launcher opens; recent dirs visible after first use
-- [ ] Add panes up to 10; each new count rebalances the grid (verify 1–10)
-- [ ] Add an 11th pane — it starts archived, the grid does not rearrange
-- [ ] Dock reads `archived N · 10/10 visible`; chips are dimmed and unclickable
+- [ ] Add panes up to 12 and verify the four-column, three-row layout at 11 and 12
+- [ ] Add a 13th pane and confirm it starts archived without changing the grid
+- [ ] Dock reads `archived N · 12/12 visible` and prevents restore while full
 - [ ] Archive a visible pane — dock chips become clickable again
 - [ ] Restore an archived pane — it takes the freed slot
 - [ ] Add panes up to 20; "+" becomes disabled at 20
 - [ ] Close a middle pane — grid rebalances
+
+## Session recovery
+
+- [ ] Start two Codex conversations and one Claude Code conversation in the same directory. Give each a unique prompt and wait for a reply.
+- [ ] Archive one pane and reorder the visible panes. Force-quit NEO, then reopen it.
+- [ ] Confirm the layout and archive state return and each agent shows its own saved conversation.
+- [ ] Close a recovered pane and relaunch. Confirm the closed pane stays closed.
 
 ## Drag to reorder
 - [ ] Press and hold a pane header, move >5px — pane dims, a ghost chip follows the cursor

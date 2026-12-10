@@ -1,7 +1,20 @@
 use std::sync::Arc;
-use tauri::{AppHandle, Runtime, State};
+use tauri::{AppHandle, Manager, Runtime, State};
 
 use crate::pty::{kill_pane, resize_pane, spawn_pane, write_to_pane, PtyManager, SpawnRequest};
+use crate::workspace::{self, Workspace};
+
+#[tauri::command]
+pub async fn load_workspace(app: AppHandle) -> Result<Workspace, String> {
+    let directory = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    workspace::load(&directory).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn save_workspace(app: AppHandle, snapshot: Workspace) -> Result<(), String> {
+    let directory = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    workspace::save(&directory, &snapshot).map_err(|e| e.to_string())
+}
 
 #[tauri::command]
 pub async fn pane_spawn<R: Runtime>(

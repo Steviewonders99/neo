@@ -4,9 +4,9 @@
 
 # NEO
 
-**A native macOS multi-pane terminal for running up to 20 Claude Code sessions in parallel.**
+**A native macOS multi-pane terminal for Claude Code, Codex, and shell sessions.**
 
-Frosted-glass window, clean monochrome terminals, drag-to-reorder and resizable panes — built for managing many Claude sessions in one place.
+Frosted-glass window, monochrome terminals, and resizable panes you can drag to reorder.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-39FF14.svg)](LICENSE)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-39FF14.svg)](https://tauri.app)
@@ -18,14 +18,11 @@ Frosted-glass window, clean monochrome terminals, drag-to-reorder and resizable 
 
 ## Why NEO
 
-Claude Code is great for one focused task at a time. But when you want to run **5–10 agents in parallel** — one per repo, branch, or feature — a single terminal becomes the bottleneck. iTerm/Warp splits work fine, but they don't *know* anything about your repos.
-
-NEO is built for that exact workflow:
-
-- **Up to 20 Claude (or shell) panes** in one window — 10 on screen at a time, auto-tiled by count, the rest archived and still running.
+- **Up to 20 sessions** in one window, with 12 visible at once and the rest running in the archive dock.
 - **Drag to reorder** — grab any pane by its header and drop it on another. Insert-and-shift, like a Kanban board, and the grid stays gapless.
 - **Resizable panes** — drag the gutter between two panes to resize them; double-click it to even them out again. Sizes are held as fractions, so proportions survive a window resize.
-- **Archive panes without killing them** — minimize to a chip in the dock to preserve a long-running session without taking up grid space (Claude Code doesn't save chats; NEO keeps them alive).
+- **Archive running panes** — minimize a pane to keep its terminal and scrollback in the dock.
+- **Recover your workspace on restart** — NEO reopens your panes and resumes locally saved Claude Code and Codex conversations.
 - **Native macOS feel** — `NSVisualEffectView` vibrancy, transparent overlay title bar, hidden titles.
 
 ## Stack
@@ -69,16 +66,19 @@ npm test                              # frontend (vitest — grid math)
 cd src-tauri && cargo test --lib      # backend
 ```
 
-14 backend tests + 34 frontend tests, all green.
-
 ## Usage
 
 1. Launch NEO. You'll see the matrix rain welcome with a `$ cd` prompt centered.
-2. Type a path (e.g. `~/projects/your-repo` or `cd /Users/you/code/app`) and hit Enter.
-3. A Claude pane spawns in that directory.
-4. Add more panes with the `+` button (bottom-right). Auto-grid rebalances for 1–10 visible panes; panes 11–20 start archived.
-5. Drag a pane by its header onto another to reorder them. Drag the gutter between two panes to resize; double-click a gutter to reset.
-6. Minimize panes you want to keep alive but hidden — click the `−` in any pane header.
+2. Choose Claude Code, Codex, or Shell. Enter a working directory, such as `~/projects/your-repo`, and press Enter. Install the CLI for each agent you want to use and make it available to your login shell.
+3. Add panes with the `+` button in the bottom right. NEO tiles up to 12 visible panes. Panes 13–20 start archived when the grid is full.
+4. Drag a pane by its header onto another to reorder them. Drag the gutter between two panes to resize. Double-click a gutter to reset it.
+5. Click `−` in a pane header to archive it. Click its chip in the dock to restore it when a slot is available.
+
+## Session recovery
+
+NEO saves open panes, their order, working directories, and archive state in local application data. On launch, it reopens shell panes in their launch directories and resumes agent conversations using the local history saved by each CLI. Closing a pane removes it from the workspace while its CLI history stays available.
+
+Recovery can restore saved conversations and files already written to disk. After a reboot, running commands, unsent text, and shell scrollback are lost. A pane with no saved conversation starts fresh. Codex thread detection was tested with Codex CLI 0.169.0.
 
 ## Configuration
 
@@ -90,7 +90,7 @@ NEO ships with sensible defaults. The most useful knobs live in code rather than
 ## Roadmap
 
 v1.5+:
-- Persistent layouts (restore pane order + sizes on relaunch)
+- Restore custom pane sizes on relaunch
 - Settings UI
 - Custom keybindings
 - Optional LLM-call task summarization (OpenRouter / Anthropic)

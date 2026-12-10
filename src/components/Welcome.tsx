@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
+import { homeDir, join } from '@tauri-apps/api/path'
 import { useStore } from '../state/store'
+import type { PaneKind } from '../state/types'
 import { MatrixRain } from './MatrixRain'
-
-const HOME = '/Users/stevenjunop'
+import { PaneKindPicker } from './PaneKindPicker'
 
 function parsePath(raw: string): string | null {
   let s = raw.trim()
@@ -14,25 +15,26 @@ function parsePath(raw: string): string | null {
   ) {
     s = s.slice(1, -1)
   }
-  if (s === '~') s = HOME
-  else if (s.startsWith('~/')) s = `${HOME}/${s.slice(2)}`
   return s || null
 }
 
-export function Welcome() {
+export function Welcome({ canLaunch }: { canLaunch: boolean }) {
   const addPane = useStore((s) => s.addPane)
   const [input, setInput] = useState('')
+  const [kind, setKind] = useState<PaneKind>('claude')
   const [error, setError] = useState<string | null>(null)
-  const inputRef = useRef<HTMLInputElement | null>(null)
 
   async function launch() {
-    const cwd = parsePath(input)
+    if (!canLaunch) return
+    let cwd = parsePath(input)
     if (!cwd) {
       setError('type a path (or "cd /path/to/repo") and press enter')
       return
     }
     try {
-      await addPane({ cwd, task: '', kind: 'claude' })
+      if (cwd === '~') cwd = await homeDir()
+      else if (cwd.startsWith('~/')) cwd = await join(await homeDir(), cwd.slice(2))
+      addPane({ cwd, task: '', kind })
     } catch (e) {
       setError(String(e))
     }
@@ -44,10 +46,10 @@ export function Welcome() {
       <div className="welcome-overlay">
         <h1 className="welcome-title">NEO</h1>
         <p className="welcome-sub">enter the matrix</p>
+        <PaneKindPicker kind={kind} onChange={setKind} />
         <div className="welcome-prompt">
           <span className="welcome-prompt-prefix">$&nbsp;cd&nbsp;</span>
           <input
-            ref={inputRef}
             className="welcome-prompt-input"
             value={input}
             onChange={(e) => {
@@ -61,11 +63,14 @@ export function Welcome() {
               }
             }}
             autoFocus
+            disabled={!canLaunch}
+            aria-label="Working directory"
             spellCheck={false}
             autoComplete="off"
             placeholder="~/projects/your-repo"
           />
         </div>
+        {!canLaunch && <div className="welcome-error">Restore and close a pane to open another.</div>}
         {error && <div className="welcome-error">{error}</div>}
       </div>
     </div>

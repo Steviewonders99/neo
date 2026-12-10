@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { homeDir } from '@tauri-apps/api/path'
 import { useStore } from '../state/store'
+import type { PaneKind } from '../state/types'
 import { dirs, recentDirs, type RecentDir } from '../lib/ipc'
-
-const HOME_FALLBACK = '/Users/stevenjunop'
+import { PaneKindPicker } from './PaneKindPicker'
 
 export function PaneLauncher() {
   const isOpen = useStore((s) => s.isLauncherOpen)
@@ -13,7 +13,7 @@ export function PaneLauncher() {
 
   const [recents, setRecents] = useState<RecentDir[]>([])
   const [cwd, setCwd] = useState('')
-  const [kind, setKind] = useState<'claude' | 'shell'>('claude')
+  const [kind, setKind] = useState<PaneKind>('claude')
   const [error, setError] = useState<string | null>(null)
   const [completions, setCompletions] = useState<string[]>([])
   const [highlight, setHighlight] = useState(0)
@@ -30,9 +30,8 @@ export function PaneLauncher() {
     recentDirs.list().then(async (rs) => {
       setRecents(rs)
       if (!cwd) {
-        const fallback = rs[0]?.cwd
-          ?? (await homeDir().catch(() => HOME_FALLBACK))
-        setCwd(fallback)
+        const fallback = rs[0]?.cwd ?? (await homeDir())
+        setCwd((current) => current || fallback)
       }
     }).catch(() => setRecents([]))
     // Focus the dir input shortly after the modal mounts
@@ -67,18 +66,14 @@ export function PaneLauncher() {
     setShowCompletions(false)
   }
 
-  async function start() {
-    if (!cwd) {
+  function start() {
+    const path = cwd.trim()
+    if (!path) {
       setError('Pick a directory first')
       return
     }
-    try {
-      await addPane({ cwd, task: '', kind })
-      await recentDirs.add(cwd)
-      close()
-    } catch (e: unknown) {
-      setError(String(e))
-    }
+    addPane({ cwd: path, task: '', kind })
+    close()
   }
 
   function onCwdKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -115,10 +110,11 @@ export function PaneLauncher() {
       <div className="launcher" onClick={(e) => e.stopPropagation()}>
         <h2>New pane</h2>
 
-        <label>Directory</label>
+        <label htmlFor="pane-directory">Directory</label>
         <div className="launcher-row launcher-cwd-row">
           <div className="launcher-cwd-wrap">
             <input
+              id="pane-directory"
               ref={cwdInputRef}
               value={cwd}
               onChange={(e) => {
@@ -168,25 +164,7 @@ export function PaneLauncher() {
           </>
         )}
 
-        <label>Kind</label>
-        <div className="launcher-row">
-          <label className="radio">
-            <input
-              type="radio"
-              checked={kind === 'claude'}
-              onChange={() => setKind('claude')}
-            />
-            Claude
-</label>
-          <label className="radio">
-            <input
-              type="radio"
-              checked={kind === 'shell'}
-              onChange={() => setKind('shell')}
-            />
-            Shell
-          </label>
-        </div>
+        <PaneKindPicker kind={kind} onChange={setKind} />
 
         {error && <div className="launcher-error">{error}</div>}
 

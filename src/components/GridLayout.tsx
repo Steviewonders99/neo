@@ -11,9 +11,12 @@ const GUTTER_PX = 8
 export function GridLayout() {
   const panes = useStore((s) => s.panes)
   const removePane = useStore((s) => s.removePane)
-  const visible = useMemo(() => panes.filter((p) => !p.minimized), [panes])
+  const positions = useMemo(() => {
+    const visible = panes.filter((p) => !p.minimized)
+    return new Map(visible.map((p, i) => [p.id, i]))
+  }, [panes])
 
-  const spec = gridForCount(visible.length)
+  const spec = gridForCount(positions.size)
   const cols = trackCount(spec.columns)
   const rows = trackCount(spec.rows)
 
@@ -79,21 +82,26 @@ export function GridLayout() {
       <div
         ref={gridRef}
         className="grid-layout"
+        hidden={positions.size === 0}
         style={{
           gridTemplateColumns: tracksToTemplate(colFr, GUTTER_PX),
           gridTemplateRows: tracksToTemplate(rowFr, GUTTER_PX),
         }}
       >
-        {visible.map((p, i) => (
-          <Pane
-            key={p.id}
-            pane={p}
-            onClose={() => removePane(p.id)}
-            // Tracks alternate pane / gutter / pane, so cell n sits on line 2n+1.
-            gridColumn={2 * (i % cols) + 1}
-            gridRow={2 * Math.floor(i / cols) + 1}
-          />
-        ))}
+        {/* Keep archived terminals mounted so they keep receiving PTY output. */}
+        {panes.map((p) => {
+          const i = positions.get(p.id) ?? 0
+          return (
+            <Pane
+              key={p.id}
+              pane={p}
+              onClose={() => removePane(p.id)}
+              // Tracks alternate pane / gutter / pane, so cell n sits on line 2n+1.
+              gridColumn={2 * (i % cols) + 1}
+              gridRow={2 * Math.floor(i / cols) + 1}
+            />
+          )
+        })}
 
         {/*
           Gutters are rendered one segment per adjacent cell rather than as a

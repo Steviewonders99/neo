@@ -4,6 +4,16 @@ All notable changes to NEO are documented in this file. Format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-10
+
+### Added
+- Launch Codex, Claude Code, or a shell from the welcome screen and pane launcher.
+- Automatically reopen the workspace and resume saved local agent conversations on launch.
+
+### Changed
+- Display up to 12 panes at once. The total capacity is 20 panes, including archived panes.
+- Keep terminal output and scrollback available while a pane is archived.
+
 ## [0.2.0] — 2026-07-27
 
 Pane manipulation, a monochrome terminal, and a new identity.

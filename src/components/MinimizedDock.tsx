@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useStore } from '../state/store'
+import { PANE_KIND_LABELS } from '../state/types'
 import { MAX_VISIBLE, visibleCount } from '../lib/limits'
 
 export function MinimizedDock() {
@@ -47,10 +48,10 @@ export function MinimizedDock() {
             title={
               gridFull
                 ? `${MAX_VISIBLE}/${MAX_VISIBLE} visible — archive a pane first`
-                : `${p.repo} · ${p.task || 'untitled'} — click to restore`
+                : `${PANE_KIND_LABELS[p.kind]} · ${p.cwd} · ${p.task || 'untitled'} — click to restore`
             }
           >
-            <span className="minimized-chip-repo">{p.repo}</span>
+            <span className="minimized-chip-repo">{PANE_KIND_LABELS[p.kind]} · {p.repo}</span>
             {p.task && <span className="minimized-chip-task">· {p.task}</span>}
           </button>
         )

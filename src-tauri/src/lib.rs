@@ -4,6 +4,7 @@ mod notifier;
 mod pty;
 mod recents;
 mod window;
+mod workspace;
 
 use std::sync::Arc;
 use notifier::Notifier;
@@ -32,6 +33,8 @@ pub fn run() {
             commands::set_pane_meta,
             commands::pane_focus,
             commands::list_dir_completions,
+            commands::load_workspace,
+            commands::save_workspace,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { v4 as uuid } from 'uuid'
-import type { Pane, PaneStatus, AddPaneArgs } from './types'
+import type { Pane, PaneStatus, AddPaneArgs, SavedPane, Workspace } from './types'
+import { ipc, recentDirs, workspace } from '../lib/ipc'
+import { codexThreadFromTitle } from '../lib/codexThread'
 import { movePaneOrder } from '../lib/reorder'
 import { MAX_PANES, MAX_VISIBLE, visibleCount } from '../lib/limits'
 
@@ -10,6 +12,7 @@ type State = {
   isLauncherOpen: boolean
   draggingId: string | null
   dropTargetId: string | null
+  workspaceError: string | null
 
   insertPane(pane: Pane): void
   removePaneLocal(id: string): void
@@ -20,7 +23,10 @@ type State = {
   renameTask(id: string, task: string): void
   openLauncher(): void
   closeLauncher(): void
-  addPane(args: AddPaneArgs): Promise<void>
+  addPane(args: AddPaneArgs): void
+  startPane(id: string, cols: number, rows: number): Promise<void>
+  rememberCodexThread(id: string, title: string): void
+  rememberClaudeSession(id: string, session: string): void
   removePane(id: string): Promise<void>
   beginDrag(id: string): void
   setDropTarget(id: string | null): void
@@ -28,12 +34,16 @@ type State = {
   movePane(fromId: string, toId: string): void
 }
 
+const pendingSpawns = new Map<string, Promise<void>>()
+let workspaceWrite = Promise.resolve()
+
 export const useStore = create<State>((set, get) => ({
   panes: [],
   focusedId: null,
   isLauncherOpen: false,
   draggingId: null,
   dropTargetId: null,
+  workspaceError: null,
 
   insertPane: (pane) =>
     set((s) => ({ panes: [...s.panes, pane], focusedId: pane.id })),
@@ -97,7 +107,7 @@ export const useStore = create<State>((set, get) => ({
   openLauncher: () => set({ isLauncherOpen: true }),
   closeLauncher: () => set({ isLauncherOpen: false }),
 
-  addPane: async (args) => {
+  addPane: (args) => {
     if (get().panes.length >= MAX_PANES) return
     // Past MAX_VISIBLE the new pane starts archived, so nothing already on
     // screen is pushed out from under the user. Its PTY still spawns.
@@ -107,37 +117,66 @@ export const useStore = create<State>((set, get) => ({
       panes: [...s.panes, pane],
       focusedId: startArchived ? s.focusedId : pane.id,
     }))
-    const { ipc } = await import('../lib/ipc')
-    try {
+  },
+
+  startPane: async (id, cols, rows) => {
+    const pane = get().panes.find((p) => p.id === id)
+    if (pane?.status !== 'starting') return
+    const pending = pendingSpawns.get(id)
+    if (pending) return pending
+
+    const spawn = workspaceWrite.then(async () => {
+      if (!get().panes.some((p) => p.id === id)) return
       await ipc.spawn({
-        id: pane.id,
+        id,
         cwd: pane.cwd,
         kind: pane.kind,
-        cols: 80,
-        rows: 24,
+        cols,
+        rows,
+        restore: pane.restoring,
+        codex_thread: pane.codexThread ?? undefined,
+        claude_session: pane.claudeSession ?? undefined,
       })
-    } catch (err) {
       set((s) => ({
         panes: s.panes.map((p) =>
-          p.id === pane.id ? { ...p, status: 'exited', exitCode: -1 } : p,
+          p.id === id && p.status === 'starting' ? { ...p, status: 'idle' } : p,
         ),
       }))
-      console.error('spawn failed', err)
+      if (!pane.restoring) void recentDirs.add(pane.cwd).catch(() => {})
+    })
+    pendingSpawns.set(id, spawn)
+    try {
+      await spawn
+    } finally {
+      pendingSpawns.delete(id)
     }
   },
 
+  rememberCodexThread: (id, title) => {
+    const thread = codexThreadFromTitle(title)
+    if (!thread) return
+    set((s) => {
+      const pane = s.panes.find((p) => p.id === id)
+      if (pane?.kind !== 'codex' || pane.codexThread?.startsWith(thread)) return s
+      return { panes: s.panes.map((p) => (p === pane ? { ...p, codexThread: thread } : p)) }
+    })
+  },
+
+  rememberClaudeSession: (id, session) =>
+    set((s) => ({
+      panes: s.panes.map((p) => p.id === id && p.kind === 'claude' ? { ...p, claudeSession: session } : p),
+    })),
+
   removePane: async (id) => {
-    const { ipc } = await import('../lib/ipc')
-    try {
-      await ipc.kill(id)
-    } catch {
-      /* already dead */
-    }
     set((s) => {
       const panes = s.panes.filter((p) => p.id !== id)
-      const focusedId = s.focusedId === id ? (panes[0]?.id ?? null) : s.focusedId
+      const focusedId = s.focusedId === id
+        ? (panes.find((p) => !p.minimized)?.id ?? null)
+        : s.focusedId
       return { panes, focusedId }
     })
+    await pendingSpawns.get(id)?.catch(() => {})
+    await ipc.kill(id).catch(() => {})
   },
 
   beginDrag: (id) => set({ draggingId: id, dropTargetId: null }),
@@ -156,16 +195,63 @@ export const useStore = create<State>((set, get) => ({
 }))
 
 export function makePane(args: AddPaneArgs, minimized = false): Pane {
-  const repo = args.cwd.split('/').filter(Boolean).pop() ?? args.cwd
+  return createPane({ ...args, id: uuid(), minimized }, false)
+}
+
+function createPane(saved: SavedPane, restoring: boolean): Pane {
   return {
-    id: uuid(),
-    repo,
-    cwd: args.cwd,
-    task: args.task,
-    kind: args.kind,
+    ...saved,
+    repo: saved.cwd.split('/').filter(Boolean).pop() ?? saved.cwd,
     status: 'starting',
     unread: false,
     exitCode: null,
-    minimized,
+    restoring,
   }
+}
+
+function snapshot(state: State): Workspace {
+  return {
+    focusedId: state.focusedId,
+    panes: state.panes.map(({ id, cwd, task, kind, minimized, codexThread, claudeSession }) => ({
+      id, cwd, task, kind, minimized, codexThread: codexThread ?? null,
+      claudeSession: claudeSession ?? null,
+    })),
+  }
+}
+
+export async function restoreWorkspace() {
+  try {
+    const saved = await workspace.load()
+    const panes: Pane[] = []
+    const ids = new Set<string>()
+    for (const pane of saved.panes) {
+      if (panes.length === MAX_PANES) break
+      if (ids.has(pane.id)) continue
+      ids.add(pane.id)
+      const minimized = pane.minimized || visibleCount(panes) >= MAX_VISIBLE
+      panes.push(createPane({ ...pane, minimized }, true))
+    }
+    const visible = panes.filter((pane) => !pane.minimized)
+    const focusedId = visible.find((pane) => pane.id === saved.focusedId)?.id
+      ?? visible[0]?.id ?? null
+    useStore.setState({ panes, focusedId })
+  } catch (error) {
+    useStore.setState({ workspaceError: `Could not load the saved workspace. ${String(error)}` })
+    return
+  }
+
+  let lastSnapshot = JSON.stringify(snapshot(useStore.getState()))
+  useStore.subscribe((state, previous) => {
+    if (state.panes === previous.panes && state.focusedId === previous.focusedId) return
+    const next = snapshot(state)
+    const serialized = JSON.stringify(next)
+    if (serialized === lastSnapshot) return
+    lastSnapshot = serialized
+
+    // Serialize writes, so an earlier save cannot overwrite a newer layout.
+    workspaceWrite = workspaceWrite.then(() => workspace.save(next)).then(
+      () => useStore.setState({ workspaceError: null }),
+      (error) => useStore.setState({ workspaceError: `Could not save the workspace. ${String(error)}` }),
+    )
+  })
 }

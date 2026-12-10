@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../state/store'
 import { startPaneDrag } from '../lib/drag'
-import type { Pane } from '../state/types'
+import { PANE_KIND_LABELS, type Pane } from '../state/types'
 
 type Props = { pane: Pane; onClose: () => void }
 
@@ -30,7 +30,8 @@ export function PaneHeader({ pane, onClose }: Props) {
       title="Drag to reorder"
     >
       <span className="pane-status-dot" style={{ background: dot }} />
-      <span className="pane-repo">{pane.repo}</span>
+      <span className="pane-kind">{PANE_KIND_LABELS[pane.kind]}</span>
+      <span className="pane-repo" title={pane.cwd}>{pane.repo}</span>
       <span className="pane-sep">·</span>
       {editing ? (
         <input

@@ -96,6 +96,7 @@ body { color: var(--text); }
   min-height: 0;
   transition: border-color 120ms ease;
 }
+.pane[hidden], .grid-layout[hidden] { display: none; }
 .pane.focused { border-color: var(--border-focus); }
 .pane.status-exited { opacity: 0.7; }
 .pane.status-exited .pane-repo,
@@ -114,9 +115,12 @@ body { color: var(--text); }
 }
 .pane-status-dot {
   width: 8px; height: 8px; border-radius: 50%;
+  flex-shrink: 0;
   box-shadow: 0 0 5px currentColor;
 }
+.pane-kind { color: var(--text-muted); flex-shrink: 0; white-space: nowrap; }
 .pane-repo { color: var(--green); font-weight: 600; }
+.pane-repo, .pane-task { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pane-sep { color: var(--text-muted); }
 .pane-task { color: var(--text); cursor: text; }
 .pane-task .placeholder { color: var(--text-muted); font-style: italic; }
@@ -128,6 +132,7 @@ body { color: var(--text); }
   padding: 1px 6px;
   border-radius: 3px;
   outline: none;
+  min-width: 0;
 }
 .pane-spacer { flex: 1; }
 .pane-exit-code { color: var(--text-muted); font-size: 11px; }
@@ -147,6 +152,7 @@ body { color: var(--text); }
   min-height: 0;
 }
 .app-root { height: 100vh; display: flex; flex-direction: column; }
+.workspace-error { padding: 6px 12px; color: #ff9d99; background: #321e1e; font-size: 12px; }
 .fab-new-pane {
   position: fixed;
   bottom: 18px;
@@ -214,7 +220,18 @@ body { color: var(--text); }
   text-shadow: var(--green-glow);
 }
 .launcher button:hover { border-color: var(--border-focus); }
-.launcher .radio { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.pane-kind-picker { display: flex; gap: 14px; }
+.pane-kind-picker label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  color: var(--text);
+  font: 12px var(--font-ui);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.pane-kind-picker input { accent-color: var(--green); }
 .launcher-recents { display: flex; flex-direction: column; gap: 2px; max-height: 130px; overflow-y: auto; }
 .launcher-recent {
   text-align: left;
@@ -319,10 +336,7 @@ body { color: var(--text); }
 /* Welcome / Matrix rain */
 .welcome {
   flex: 1 1 auto;
-  /* Failsafe: if the flex chain collapses, this guarantees the welcome
-     still occupies the area below the 38px chrome strip. Tested with both
-     flex-working and flex-broken layouts. */
-  min-height: calc(100vh - 38px);
+  min-height: 0;
   position: relative;
   background: #000;
   overflow: hidden;

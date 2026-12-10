@@ -41,6 +41,7 @@ export function Pane({ pane, onClose, gridColumn, gridRow }: Props) {
   return (
     <div
       className={cls}
+      hidden={pane.minimized}
       // Read back by the reorder drag's hit-test via elementFromPoint().
       data-pane-id={pane.id}
       style={{ gridColumn, gridRow }}
@@ -48,7 +49,7 @@ export function Pane({ pane, onClose, gridColumn, gridRow }: Props) {
     >
       <PaneHeader pane={pane} onClose={onClose} />
       <div className="pane-body">
-        <Terminal paneId={pane.id} />
+        <Terminal paneId={pane.id} kind={pane.kind} />
       </div>
     </div>
   )

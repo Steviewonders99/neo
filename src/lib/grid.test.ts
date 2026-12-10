@@ -31,7 +31,10 @@ describe('gridForCount', () => {
   it('clamps below 1 to 1', () => {
     expect(gridForCount(0)).toEqual({ columns: '1fr', rows: '1fr', cells: 1 })
   })
-  it('clamps above 10 to 10', () => {
-    expect(gridForCount(11)).toEqual({ columns: '1fr 1fr 1fr 1fr 1fr', rows: '1fr 1fr', cells: 10 })
+  it.each([11, 12])('returns 4x3 for %i panes', (count) => {
+    expect(gridForCount(count)).toEqual({ columns: '1fr 1fr 1fr 1fr', rows: '1fr 1fr 1fr', cells: 12 })
+  })
+  it('clamps above 12 to 12', () => {
+    expect(gridForCount(13)).toEqual(gridForCount(12))
   })
 })

@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
-import type { PaneKind, PaneStatus } from '../state/types'
+import type { PaneKind, PaneStatus, Workspace } from '../state/types'
 
 export type SpawnRequest = {
   id: string
@@ -8,6 +8,9 @@ export type SpawnRequest = {
   kind: PaneKind
   cols: number
   rows: number
+  restore: boolean
+  codex_thread?: string
+  claude_session?: string
 }
 
 export const ipc = {
@@ -16,6 +19,11 @@ export const ipc = {
   resize: (id: string, cols: number, rows: number) =>
     invoke<void>('pane_resize', { id, cols, rows }),
   kill: (id: string) => invoke<void>('pane_kill', { id }),
+}
+
+export const workspace = {
+  load: () => invoke<Workspace>('load_workspace'),
+  save: (snapshot: Workspace) => invoke<void>('save_workspace', { snapshot }),
 }
 
 export function listenPtyData(
@@ -30,6 +38,10 @@ export function listenPtyExit(
   cb: (code: number | null) => void,
 ): Promise<UnlistenFn> {
   return listen<number | null>(`pty:exit:${id}`, (e) => cb(e.payload))
+}
+
+export function listenClaudeSession(id: string, cb: (sessionId: string) => void): Promise<UnlistenFn> {
+  return listen<string>(`pty:claude-session:${id}`, (e) => cb(e.payload))
 }
 
 export function listenActivity(

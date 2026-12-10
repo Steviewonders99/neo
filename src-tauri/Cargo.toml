@@ -1,8 +1,8 @@
 [package]
 name = "neo"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
-description = "Native macOS app for running up to 20 Claude Code sessions in parallel."
+description = "Native macOS terminal for Claude Code, Codex, and shells with local workspace recovery."
 license = "MIT"
 authors = ["Steven Junop <stevenjunop@gmail.com>"]
 repository = "https://github.com/Steviewonders99/neo"
